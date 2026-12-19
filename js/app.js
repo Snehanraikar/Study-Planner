@@ -50,8 +50,7 @@
         const i = idx++;
         const ex = TUF_EX.get(i) || {};
         const slug = ex.slug || slugify(name);
-        const url = `https://takeuforward.org/${type === "Practice" ? "practice" : "learning"}/${ex.route || route}/${encodeURI(slug)}`;
-        const t = { id: "c" + i, name, subject, source, type, est, track: "core", url };
+        const t = { id: "c" + i, name, subject, source, type, est, track: "core" };
         tasks.push(t); day.push(t);
       }
     }
@@ -717,7 +716,6 @@
           <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Search YouTube ↗</a>
           <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search the web ↗</a>
           ${t.type === "Practice" && (t.subject === "dsa" || t.subject === "sql") ? `<a href="https://leetcode.com/problemset/?search=${encodeURIComponent(t.name)}" target="_blank" rel="noopener">Find on LeetCode ↗</a>` : ""}
-          ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">takeUforward page ↗</a>` : ""}
         </div></div>
       </div>
     </div>`;

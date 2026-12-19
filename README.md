@@ -6,7 +6,7 @@ A study planner modelled on the Planly "Placement Mastery" plan: 18 sprints, 119
 Open `index.html` in Chrome. Nothing needs installing.
 
 ## Topic pages
-Clicking a topic opens its own page inside the planner (`#/topic/<id>`) and starts the study timer. The page shows the topic's sprint and day, a step-by-step study guide (theory or practice), your notes (saved automatically), the timer, complete and revision buttons, the rest of that day's topics, Previous/Next buttons and resource links (YouTube, web, LeetCode, and the takeUforward page if you want it).
+Clicking a topic opens its own page inside the planner (`#/topic/<id>`) and starts the study timer. The page shows the topic's sprint and day, a step-by-step study guide (theory or practice), your notes (saved automatically), the timer, complete and revision buttons, the rest of that day's topics, Previous/Next buttons and resource links (YouTube, web, LeetCode).
 
 ## Cloud sync (optional)
 Progress can sync across devices through a private GitHub Gist on your own account.
