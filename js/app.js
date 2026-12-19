@@ -72,11 +72,13 @@
   const ALL_TASKS = new Map([...CORE.tasks, ...AI_TASKS].map((t) => [t.id, t]));
 
   /* ---------- state ---------- */
+  /* Personal setup (answered 19 Dec 2026). Start date matches the Planly plan start. */
+  const PROFILE_VERSION = 2;
   const defaultProfile = () => ({
     name: "", planName: "Placement Mastery",
-    role: "SDE Intern", experience: "0-2 years", target: "All Product Based Companies", region: "India",
-    level: "Beginner", subjects: [...CORE_SUBJECTS], includeAI: true, aiMode: "after", aiDailyMin: 45,
-    weekdayMin: 180, weekendMin: 240, startDate: todayISO()
+    role: "Software Engineer", experience: "2-5 years", target: "All Product Based Companies", region: "India",
+    level: "Intermediate", subjects: [...CORE_SUBJECTS], includeAI: true, aiMode: "parallel", aiDailyMin: 45,
+    weekdayMin: 120, weekendMin: 240, startDate: "2026-12-19"
   });
   function load() {
     try {
@@ -87,7 +89,15 @@
   }
   let state = load();
   const freshState = (profile) => ({ profile, progress: {}, anchors: [{ from: 0, date: profile.startDate }], timer: null, log: {}, reviews: {}, theme: (state && state.theme) || "dark", setupDone: false });
-  if (!state) state = freshState(defaultProfile());
+  if (!state) { state = freshState(defaultProfile()); state.setupDone = true; state.profileVersion = PROFILE_VERSION; }
+  /* Apply the personal setup to browsers that still have the old built-in defaults (never customised). */
+  if ((state.profileVersion || 1) < PROFILE_VERSION && !state.settingsTs) {
+    const prof = defaultProfile();
+    state.profile = prof; state.anchors = [{ from: 0, date: prof.startDate }]; state.setupDone = true;
+  }
+  // Fixed timestamp for the built-in setup: beats older synced copies, loses to any later change the user makes.
+  if (state.profileVersion !== PROFILE_VERSION || !state.settingsTs) state.settingsTs = state.settingsTs || new Date(2026, 11, 19, 23, 0).getTime();
+  state.profileVersion = PROFILE_VERSION;
   /* One-time import of progress already made on Planly (Day 1, 19 Dec 2026). */
   if (!state.planlyImported) {
     const done = [["c0", 73], ["c1", 1819], ["c2", 4]];
