@@ -33,3 +33,5 @@ For a fixed address on every device, host the app with GitHub Pages: in the repo
 - `js/data-ai.js`: the AI modules (Foundations, Math, Python, Classical ML, Deep Learning, Transformers & LLMs, Building with LLMs, Advanced AI Engineering, AI System Design & Interview Prep).
 - `js/app.js`: the app logic.
 - `css/styles.css`: styles, with dark and light themes.
+
+When you change a CSS or JS file, raise the `?v=` number on its tag in `index.html` so browsers load the new version instead of a cached copy.
