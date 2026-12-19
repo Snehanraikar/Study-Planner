@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Planner: Placement Mastery</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">P</span><span>Planner</span></div>
+      <nav class="nav">
+        <div class="nav-group">Prep</div>
+        <a href="#/" data-route="dashboard"><span class="ico">◧</span>Dashboard</a>
+        <a href="#/plan" data-route="plan"><span class="ico">☰</span>My Plan</a>
+        <a href="#/revision" data-route="revision"><span class="ico">★</span>Revision List</a>
+        <a href="#/insights" data-route="insights"><span class="ico">▤</span>Insights</a>
+        <div class="nav-group">Settings</div>
+        <a href="#/setup" data-route="setup"><span class="ico">⚙</span>Plan Setup</a>
+      </nav>
+      <div class="sidebar-foot">
+        <button class="btn ghost sm" data-action="theme">◐ Toggle theme</button>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-title" id="topbarTitle"></div>
+        <div class="topbar-right">
+          <span class="streak" id="streak" title="Study streak (days)">🔥 0</span>
+        </div>
+      </header>
+      <main id="view" class="view"></main>
+    </div>
+  </div>
+
+  <div id="nowBar" class="now-bar hidden"></div>
+  <div id="drawer" class="drawer hidden"></div>
+  <div id="modal" class="modal hidden"></div>
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="js/data-core.js"></script>
+  <script src="js/data-ai.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
