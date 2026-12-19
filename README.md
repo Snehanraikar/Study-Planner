@@ -8,6 +8,16 @@ Open `index.html` in Chrome. Nothing needs installing.
 ## Topic links
 Clicking a topic name (↗) opens that lesson or problem on takeUforward in a new tab and starts the study timer. Planly works the same way. The links use Planly's own URL format, including your plan's task IDs. All 1010 were checked against the live plan data. Which pages you can open depends on your takeUforward login and plan, just as on the website. Click ⓘ to see a topic's details, notes and resources.
 
+## Cloud sync (optional)
+Progress can sync across devices through a private GitHub Gist on your own account.
+1. Create a [classic token](https://github.com/settings/tokens/new?scopes=gist&description=Study%20Planner%20sync) with only the **gist** permission.
+2. In the app, open **Plan Setup → Cloud sync**, paste the token and click **Connect**. The app finds or creates a private Gist named `study-planner-progress.json`.
+3. Repeat step 2 on each device with the same token.
+
+The app syncs when it opens, when you return to the tab, every 5 minutes and a few seconds after each change. Changes from different devices are merged topic by topic, with the newer change winning. The token stays in each browser and is sent only to `api.github.com`.
+
+For a fixed address on every device, host the app with GitHub Pages: in the repo, go to Settings → Pages and deploy from the `main` branch, root folder.
+
 ## Features
 - **Dashboard:** overall progress ring, sprint day tracker, today's tasks, today's progress, estimated completion date and a "Continue where you left off" button.
 - **My Plan:** Current, Upcoming, Completed, All Sprints and Backlog tabs, with subject filters and search. Each sprint has a review.

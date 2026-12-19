@@ -102,8 +102,123 @@
     state.planlyImported = true;
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
   }
-  const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast("Could not save progress (storage blocked)"); } };
+  const saveLocal = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { toast("Could not save progress (storage blocked)"); } };
+  const save = () => { saveLocal(); scheduleSync(); };
   const prog = (id) => state.progress[id] || (state.progress[id] = { done: false, secs: 0, star: false, notes: "" });
+  const touch = (id) => { const p = prog(id); p.ts = Date.now(); return p; };     // per-topic change time, used by sync merge
+  const touchSettings = () => { state.settingsTs = Date.now(); };
+
+  /* ---------- cloud sync (private GitHub Gist) ---------- */
+  const SYNC_KEY = "planner.sync";          // {token, gistId, lastSync} — kept in this browser only, never uploaded
+  const GIST_FILE = "study-planner-progress.json";
+  const GH = "https://api.github.com";
+  let syncCfg = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })();
+  let syncStatus = syncCfg.token ? "idle" : "off"; // off | idle | syncing | ok | error
+  let syncError = "", syncTimer = null, syncBusy = false, syncAgain = false;
+  const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) { /* ignore */ } };
+
+  async function gh(path, opts = {}) {
+    const res = await fetch(GH + path, {
+      ...opts,
+      headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + syncCfg.token, "X-GitHub-Api-Version": "2022-11-28", ...(opts.body ? { "Content-Type": "application/json" } : {}) }
+    });
+    if (res.status === 401) throw new Error("GitHub rejected the token (401). Check it has the 'gist' permission and hasn't expired.");
+    if (res.status === 404) { const e = new Error("Gist not found (404)."); e.notFound = true; throw e; }
+    if (!res.ok) throw new Error(`GitHub error ${res.status}`);
+    return res.status === 204 ? null : res.json();
+  }
+  const shareable = (s) => { const { theme, ...rest } = s; return rest; }; // theme stays per device
+
+  async function findOrCreateGist() {
+    for (let page = 1; page <= 5; page++) {
+      const list = await gh(`/gists?per_page=100&page=${page}`);
+      const hit = list.find((g) => g.files && g.files[GIST_FILE]);
+      if (hit) return hit.id;
+      if (list.length < 100) break;
+    }
+    const created = await gh("/gists", { method: "POST", body: JSON.stringify({ description: "Study Planner progress (synced by the app)", public: false, files: { [GIST_FILE]: { content: JSON.stringify(shareable(state)) } } }) });
+    return created.id;
+  }
+  async function readRemote() {
+    const g = await gh(`/gists/${syncCfg.gistId}`);
+    const f = g.files && g.files[GIST_FILE];
+    if (!f) return null;
+    let text = f.content;
+    if (f.truncated && f.raw_url) text = await (await fetch(f.raw_url)).text();
+    try { return JSON.parse(text); } catch (e) { return null; }
+  }
+  function mergeStates(local, remote) {
+    if (!remote || !remote.progress) return local;
+    const out = JSON.parse(JSON.stringify(local));
+    const resetAt = Math.max(local.resetAt || 0, remote.resetAt || 0);
+    out.resetAt = resetAt;
+    if ((remote.settingsTs || 0) > (local.settingsTs || 0) || (!local.settingsTs && remote.profile)) {
+      for (const k of ["profile", "anchors", "setupDone", "settingsTs"]) out[k] = remote[k];
+    }
+    for (const [id, rp] of Object.entries(remote.progress)) {
+      const lp = out.progress[id];
+      if (!lp || (rp.ts || 0) > (lp.ts || 0)) out.progress[id] = rp;
+    }
+    if (resetAt) for (const id of Object.keys(out.progress)) if ((out.progress[id].ts || 0) < resetAt) delete out.progress[id];
+    out.log = out.log || {};
+    for (const [d, s] of Object.entries(remote.log || {})) out.log[d] = Math.max(out.log[d] || 0, s);
+    if (resetAt > (local.resetAt || 0)) out.log = { ...(remote.log || {}) };
+    out.reviews = out.reviews || {};
+    for (const [k, v] of Object.entries(remote.reviews || {})) if (!out.reviews[k] || (v.at || 0) > (out.reviews[k].at || 0)) out.reviews[k] = v;
+    if ((remote.timerTs || 0) > (local.timerTs || 0)) { out.timer = remote.timer; out.timerTs = remote.timerTs; }
+    out.planlyImported = !!(local.planlyImported || remote.planlyImported);
+    out.theme = local.theme;
+    return out;
+  }
+  async function syncNow(manual) {
+    if (!syncCfg.token) return;
+    if (syncBusy) { syncAgain = true; return; }
+    syncBusy = true; syncStatus = "syncing"; renderSyncBadge();
+    try {
+      if (!syncCfg.gistId) { syncCfg.gistId = await findOrCreateGist(); saveSyncCfg(); }
+      let remote;
+      try { remote = await readRemote(); }
+      catch (e) { if (e.notFound) { syncCfg.gistId = await findOrCreateGist(); saveSyncCfg(); remote = await readRemote(); } else throw e; }
+      const before = JSON.stringify(shareable(state));
+      state = mergeStates(state, remote);
+      saveLocal();
+      const merged = JSON.stringify(shareable(state));
+      if (!remote || merged !== JSON.stringify(remote)) {
+        await gh(`/gists/${syncCfg.gistId}`, { method: "PATCH", body: JSON.stringify({ files: { [GIST_FILE]: { content: merged } } }) });
+      }
+      syncCfg.lastSync = Date.now(); saveSyncCfg();
+      syncStatus = "ok"; syncError = "";
+      if (merged !== before) { buildSchedule(); render(); }
+      if (manual) toast("Synced with GitHub.");
+    } catch (e) {
+      syncStatus = "error"; syncError = e.message || String(e);
+      if (manual) toast("Sync failed: " + syncError);
+    } finally {
+      syncBusy = false; renderSyncBadge();
+      if (syncAgain) { syncAgain = false; scheduleSync(); }
+    }
+  }
+  function scheduleSync() {
+    if (!syncCfg.token) return;
+    clearTimeout(syncTimer); syncTimer = setTimeout(() => syncNow(false), 4000);
+  }
+  async function connectSync(token) {
+    syncCfg = { token: token.trim() }; saveSyncCfg();
+    try {
+      await gh("/gists?per_page=1");
+      await syncNow(false);
+      if (syncStatus === "ok") toast("Cloud sync connected."); else toast("Sync failed: " + syncError);
+    } catch (e) { syncStatus = "error"; syncError = e.message; toast("Sync failed: " + e.message); }
+    render();
+  }
+  function disconnectSync() { syncCfg = {}; try { localStorage.removeItem(SYNC_KEY); } catch (e) { /* ignore */ } syncStatus = "off"; render(); toast("Cloud sync turned off on this device."); }
+  function renderSyncBadge() {
+    const el = document.getElementById("syncBadge"); if (!el) return;
+    const ago = syncCfg.lastSync ? Math.max(0, Math.round((Date.now() - syncCfg.lastSync) / 60000)) : null;
+    const map = { off: ["☁ Sync off", ""], idle: ["☁ Not synced yet", ""], syncing: ["☁ Syncing…", ""], ok: [`☁ Synced${ago != null ? (ago ? " " + ago + "m ago" : " just now") : ""}`, "good"], error: ["☁ Sync error", "bad"] };
+    const [txt, cls] = map[syncStatus];
+    el.textContent = txt; el.className = "pill " + cls; el.title = syncStatus === "error" ? syncError : "Cloud sync via a private GitHub Gist";
+  }
   const peek = (id) => state.progress[id] || { done: false, secs: 0, star: false, notes: "" };
 
   /* ---------- schedule builder ---------- */
@@ -208,17 +323,17 @@
   function stopTimer() {
     if (!state.timer) return;
     const secs = (Date.now() - state.timer.start) / 1000;
-    prog(state.timer.id).secs += secs;
+    touch(state.timer.id).secs += secs;
     const d = todayISO(); state.log[d] = (state.log[d] || 0) + secs;
-    state.timer = null;
+    state.timer = null; state.timerTs = Date.now();
   }
-  function startTimer(id) { stopTimer(); state.timer = { id, start: Date.now() }; }
+  function startTimer(id) { stopTimer(); state.timer = { id, start: Date.now() }; state.timerTs = Date.now(); }
   function toggleTimer(id) {
     if (state.timer && state.timer.id === id) stopTimer(); else startTimer(id);
     save(); render();
   }
   function toggleDone(id) {
-    const p = prog(id);
+    const p = touch(id);
     if (!p.done && state.timer && state.timer.id === id) stopTimer();
     p.done = !p.done; p.doneAt = p.done ? Date.now() : null;
     if (p.done) { const d = todayISO(); state.log[d] = state.log[d] || 0.001; }
@@ -228,8 +343,9 @@
       if (ti >= 0 && SCHED.days[ti].some((t) => t.id === id) && dayDone(ti)) toast("Day complete. Great work!");
     }
   }
-  function toggleStar(id) { const p = prog(id); p.star = !p.star; save(); render(); }
+  function toggleStar(id) { const p = touch(id); p.star = !p.star; save(); render(); }
   function setAnchor(from, date) {
+    touchSettings();
     state.anchors = state.anchors.filter((a) => a.from < from);
     state.anchors.push({ from, date });
     state.anchors.sort((a, b) => a.from - b.from);
@@ -531,7 +647,22 @@
           <div class="row"><span class="muted">Daily time</span><b>${fmtMin(d.weekdayMin)} / ${fmtMin(d.weekendMin)}</b></div>
         </div></div>
         <div class="card"><h3>AI track modules</h3>${window.AI_MODULES.map((m) => `<div class="module"><div class="row between"><b>${esc(m.title)}</b><span class="lvl">${m.level}</span></div><div class="small muted">${m.topics.length} topics</div></div>`).join("")}</div>
-        <div class="card"><h3>Data</h3><p class="small muted">Progress is stored in this browser. Export a backup or move it to another device.</p>
+        <div class="card"><h3>Cloud sync</h3>
+          ${syncCfg.token ? `
+            <p class="small muted">Progress syncs automatically to a private GitHub Gist${syncCfg.gistId ? ` (<a href="https://gist.github.com/${esc(syncCfg.gistId)}" target="_blank" rel="noopener" style="color:var(--accent)">view</a>)` : ""}. Use the same token on your other devices to share progress.</p>
+            ${syncStatus === "error" ? `<p class="small" style="color:var(--bad)">${esc(syncError)}</p>` : ""}
+            <div class="row wrap"><button class="btn sm primary" data-action="syncnow">Sync now</button><button class="btn sm danger" data-action="syncoff">Turn off on this device</button></div>`
+          : `
+            <p class="small muted">Keep progress in sync across devices using a private GitHub Gist on your account.</p>
+            <ol class="small muted" style="padding-left:18px;margin:6px 0">
+              <li>Create a token at <a href="https://github.com/settings/tokens/new?scopes=gist&description=Study%20Planner%20sync" target="_blank" rel="noopener" style="color:var(--accent)">GitHub → New token (classic)</a> with only the <b>gist</b> permission.</li>
+              <li>Paste it below. Do the same on each device.</li>
+            </ol>
+            <div class="field"><input type="password" id="syncToken" placeholder="ghp_…" autocomplete="off" /></div>
+            <div class="row mt"><button class="btn sm primary" data-action="syncon">Connect</button></div>
+            <p class="small faint">The token is stored only in this browser and sent only to api.github.com.</p>`}
+        </div>
+        <div class="card"><h3>Data</h3><p class="small muted">Export a backup file or restore one.</p>
           <div class="row wrap"><button class="btn sm" data-action="export">Export</button><label class="btn sm">Import<input type="file" accept="application/json" id="importFile" hidden></label><button class="btn sm danger" data-action="reset">Reset progress</button></div></div>
       </div>
     </div>`;
@@ -604,6 +735,7 @@
     v.innerHTML = r.name === "plan" ? viewPlan(r.params) : r.name === "revision" ? viewRevision() : r.name === "insights" ? viewInsights() : r.name === "setup" ? viewSetup() : viewDashboard();
     if (focused === "planSearch") { const s = $("#planSearch"); if (s) { s.focus(); s.setSelectionRange(caret, caret); } }
     renderNowBar();
+    renderSyncBadge();
     if (drawerId) renderDrawer();
   }
   function renderNowBar() {
@@ -664,15 +796,18 @@
       case "ai": { const v = el.dataset.v; draft.includeAI = v !== "off"; if (v !== "off") draft.aiMode = v; render(); break; }
       case "resetdraft": draft = null; render(); break;
       case "savesetup": saveSetup(); break;
+      case "syncon": { const v = ($("#syncToken") || {}).value || ""; if (!v.trim()) { toast("Paste your GitHub token first."); break; } connectSync(v); break; }
+      case "syncnow": syncNow(true); break;
+      case "syncoff": disconnectSync(); break;
       case "export": exportData(); break;
-      case "reset": modal(`<h3>Reset all progress?</h3><p class="muted">This clears completed topics, timers, notes and stars in this browser. Export first if you want a backup.</p><div class="row mt"><button class="btn danger" data-action="doreset">Reset progress</button><button class="btn ghost" data-action="closemodal">Cancel</button></div>`); break;
-      case "doreset": { const prof = state.profile; state = freshState(prof); state.setupDone = true; state.planlyImported = true; save(); buildSchedule(); closeModal(); render(); toast("Progress reset."); break; }
+      case "reset": modal(`<h3>Reset all progress?</h3><p class="muted">This clears completed topics, timers, notes and stars${syncCfg.token ? " on every synced device" : " in this browser"}. Export first if you want a backup.</p><div class="row mt"><button class="btn danger" data-action="doreset">Reset progress</button><button class="btn ghost" data-action="closemodal">Cancel</button></div>`); break;
+      case "doreset": { const prof = state.profile; state = freshState(prof); state.setupDone = true; state.planlyImported = true; state.resetAt = Date.now(); touchSettings(); save(); buildSchedule(); closeModal(); render(); toast("Progress reset."); break; }
     }
   });
   document.addEventListener("input", (e) => {
     const t = e.target;
     if (t.id === "planSearch") { planSearch = t.value.trim().toLowerCase(); render(); return; }
-    if (t.id === "notes" && drawerId) { prog(drawerId).notes = t.value; save(); return; }
+    if (t.id === "notes" && drawerId) { touch(drawerId).notes = t.value; save(); return; }
     if (t.dataset && t.dataset.field && draft) {
       const k = t.dataset.field;
       if (t.dataset.hours) draft[k] = Math.max(30, Math.round(Number(t.value || 0) * 60));
@@ -684,7 +819,7 @@
     if (e.target.id === "importFile" && e.target.files[0]) {
       const r = new FileReader();
       r.onload = () => {
-        try { const s = JSON.parse(r.result); if (!s.profile || !s.progress) throw 0; state = s; save(); draft = null; buildSchedule(); render(); toast("Progress imported."); }
+        try { const s = JSON.parse(r.result); if (!s.profile || !s.progress) throw 0; const now = Date.now(); for (const p of Object.values(s.progress)) p.ts = now; s.settingsTs = now; s.theme = state.theme; state = s; save(); draft = null; buildSchedule(); render(); toast("Progress imported."); }
         catch (err) { toast("That file is not a valid Planner backup."); }
       };
       r.readAsText(e.target.files[0]);
@@ -702,7 +837,7 @@
     const structural = ["subjects", "includeAI", "aiMode", "aiDailyMin", "weekdayMin", "weekendMin", "startDate"].some((k) => JSON.stringify(d[k]) !== JSON.stringify(state.profile[k]));
     state.profile = JSON.parse(JSON.stringify(d));
     if (structural || restart) state.anchors = [{ from: 0, date: d.startDate }];
-    state.setupDone = true; draft = null;
+    state.setupDone = true; draft = null; touchSettings();
     buildSchedule(); save();
     location.hash = "#/"; render(); toast("Plan built: " + SCHED.days.length + " days, " + SCHED.sprints.length + " sprints.");
   }
@@ -717,6 +852,11 @@
   buildSchedule();
   render();
   setInterval(tick, 1000);
-  window.addEventListener("beforeunload", save);
-  window.__planner = { state: () => state, sched: () => SCHED, totals };
+  window.addEventListener("beforeunload", saveLocal);
+  // Pull other devices' changes on start, when returning to the tab, and every 5 minutes; push when leaving.
+  if (syncCfg.token) syncNow(false);
+  document.addEventListener("visibilitychange", () => { if (syncCfg.token) syncNow(false); });
+  setInterval(() => { if (syncCfg.token && !document.hidden) syncNow(false); }, 5 * 60 * 1000);
+  setInterval(renderSyncBadge, 60 * 1000);
+  window.__planner = { state: () => state, sched: () => SCHED, totals, mergeStates };
 })();
