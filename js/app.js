@@ -377,14 +377,15 @@
     const pool = [...backlog().map((b) => b.t), ...(ti >= 0 ? SCHED.days[ti] : SCHED.days[0])];
     const next = pool.find((t) => !peek(t.id).done);
     if (!next) { toast("Nothing pending for today."); return; }
-    if (next.url) learn(next.id); else { startTimer(next.id); save(); render(); openDrawer(next.id); }
+    learn(next.id);
   }
-  /* Like Planly: opening a topic opens its takeUforward page in a new tab and starts the study timer. */
+  /* Opening a topic shows its page inside the planner and starts the study timer. */
   function learn(id) {
-    const t = ALL_TASKS.get(id);
-    if (!t.url) { openDrawer(id); return; }
-    window.open(t.url, "_blank", "noopener");
-    if (!peek(id).done && !(state.timer && state.timer.id === id)) { startTimer(id); save(); render(); }
+    if (!ALL_TASKS.get(id)) return;
+    closeDrawer();
+    if (!peek(id).done && !(state.timer && state.timer.id === id)) { startTimer(id); save(); }
+    const h = "#/topic/" + id;
+    if (location.hash === h) render(); else location.hash = h;
   }
 
   /* ---------- UI primitives ---------- */
@@ -410,8 +411,8 @@
     const time = secs >= 1 ? fmtSecs(secs) : `Est. ${t.est} min`;
     return `<div class="task ${p.done ? "done" : ""} ${running ? "running" : ""}">
       <button class="check ${p.done ? "on" : ""}" data-action="done" data-id="${t.id}" title="Mark complete">✓</button>
-      <div class="name" data-action="learn" data-id="${t.id}" title="${t.url ? "Open on takeUforward and start the timer" : "Open details"}">
-        <span class="t">${esc(t.name)}${t.url ? ` <span class="ext">↗</span>` : ""}</span>
+      <div class="name" data-action="learn" data-id="${t.id}" title="Open topic page and start the timer">
+        <span class="t">${esc(t.name)}</span>
         <div class="meta">${chip(t)}<span class="chip type">${t.type}</span>${opts.dayLabel ? `<span class="small faint">${opts.dayLabel}</span>` : ""}</div>
       </div>
       <span class="time" data-live="${t.id}">${time}</span>
@@ -677,6 +678,51 @@
     </div>`;
   }
 
+  /* ---------- topic page ---------- */
+  const STUDY_GUIDE = {
+    Theory: ["Read or watch the material for this topic.", "Write the key definitions and ideas in your own words.", "Work through one example by hand.", "Note common interview questions and pitfalls.", "Summarise the topic in 3–5 lines in your notes."],
+    Practice: ["Read the problem and restate it in your own words.", "Work out a brute-force approach and its complexity.", "Find the optimal approach (pattern, data structure).", "Code it, then dry-run it on a small example.", "Test edge cases: empty, single element, duplicates, limits.", "Write the time and space complexity in your notes."]
+  };
+  function viewTopic(id) {
+    const t = ALL_TASKS.get(id);
+    if (!t) return `<div class="card"><p class="muted">Topic not found.</p><a class="btn" href="#/plan">← Back to My Plan</a></div>`;
+    const p = peek(t.id); const running = state.timer && state.timer.id === t.id;
+    const di = SCHED.days.findIndex((d) => d.some((x) => x.id === t.id));
+    const sp = di >= 0 ? sprintOf(di) : null;
+    const all = planTasks(); const k = all.findIndex((x) => x.id === t.id);
+    const prev = k > 0 ? all[k - 1] : null, next = k >= 0 && k < all.length - 1 ? all[k + 1] : null;
+    const q = encodeURIComponent(`${t.name} ${t.track === "ai" ? "machine learning" : SUBJECTS[t.subject]}`);
+    const mod = t.module ? window.AI_MODULES.find((m) => m.id === t.module) : null;
+    const dayList = di >= 0 ? SCHED.days[di] : [];
+    return `<div class="crumbs small muted"><a href="#/plan">My Plan</a>${sp ? ` › Sprint ${sp.no}` : ""}${di >= 0 ? ` › Day ${di + 1} · ${fmtDayLong(dateOf(di))}` : ""}</div>
+    <div class="grid g-main mt">
+      <div class="card topic-main">
+        <h1 class="topic-title">${esc(t.name)}</h1>
+        <div class="row wrap">${chip(t)}<span class="chip type">${t.type}</span>${t.level ? `<span class="lvl">${t.level}</span>` : ""}<span class="small muted">${esc(t.source)} · Est. ${t.est} min</span>${p.done ? `<span class="pill good">✓ Completed</span>` : ""}</div>
+        ${mod ? `<div class="sec"><h5>Module</h5><p class="muted" style="margin:0">${esc(mod.title)}${mod.level ? ` · ${esc(mod.level)}` : ""}</p></div>` : ""}
+        <div class="sec"><h5>${t.type === "Practice" ? "How to solve it" : "How to study it"}</h5><ol class="guide">${STUDY_GUIDE[t.type].map((g) => `<li>${g}</li>`).join("")}</ol></div>
+        <div class="sec"><h5>Your notes</h5><textarea id="topicNotes" data-id="${t.id}" class="topic-notes" placeholder="${t.type === "Practice" ? "Approach, code, complexity, edge cases…" : "Key ideas, definitions, examples…"}">${esc(p.notes || "")}</textarea><div class="small faint">Saved automatically.</div></div>
+        <div class="row between sec">
+          ${prev ? `<button class="btn" data-action="learn" data-id="${prev.id}" title="${esc(prev.name)}">← Previous</button>` : "<span></span>"}
+          <button class="btn ${p.done ? "" : "primary"}" data-action="done" data-id="${t.id}">${p.done ? "↺ Mark incomplete" : "✓ Mark complete"}</button>
+          ${next ? `<button class="btn" data-action="learn" data-id="${next.id}" title="${esc(next.name)}">Next →</button>` : "<span></span>"}
+        </div>
+      </div>
+      <div class="grid">
+        <div class="card"><div class="small muted">Time spent</div><div class="big" data-live="${t.id}">${fmtSecs(liveSecs(t.id))}</div><div class="small muted">Estimated ${t.est} min</div>
+          <div class="row mt wrap">${p.done ? "" : `<button class="btn ${running ? "" : "primary"}" data-action="timer" data-id="${t.id}">${running ? "❚❚ Pause" : "▶ Start"}</button>`}<button class="btn" data-action="star" data-id="${t.id}">${p.star ? "★ In revision" : "☆ Add to revision"}</button></div></div>
+        ${dayList.length ? `<div class="card"><h3>Day ${di + 1} topics <span class="small">${dayList.filter((x) => peek(x.id).done).length}/${dayList.length}</span></h3><div class="day-list">${dayList.map((x) => `<div class="dl-item ${x.id === t.id ? "cur" : ""} ${peek(x.id).done ? "done" : ""}" data-action="learn" data-id="${x.id}"><span class="dl-check">${peek(x.id).done ? "✓" : ""}</span><span class="dl-name">${esc(x.name)}</span></div>`).join("")}</div></div>` : ""}
+        <div class="card"><h3>Resources</h3><div class="links">
+          ${mod ? mod.resources.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("") : ""}
+          <a href="https://www.youtube.com/results?search_query=${q}" target="_blank" rel="noopener">Search YouTube ↗</a>
+          <a href="https://www.google.com/search?q=${q}" target="_blank" rel="noopener">Search the web ↗</a>
+          ${t.type === "Practice" && (t.subject === "dsa" || t.subject === "sql") ? `<a href="https://leetcode.com/problemset/?search=${encodeURIComponent(t.name)}" target="_blank" rel="noopener">Find on LeetCode ↗</a>` : ""}
+          ${t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">takeUforward page ↗</a>` : ""}
+        </div></div>
+      </div>
+    </div>`;
+  }
+
   /* ---------- drawer & modal ---------- */
   let drawerId = null;
   function openDrawer(id) { drawerId = id; renderDrawer(); }
@@ -694,7 +740,7 @@
       <div class="row wrap">${chip(t)}<span class="chip type">${t.type}</span>${t.level ? `<span class="lvl">${t.level}</span>` : ""}<span class="small muted">${esc(t.source)}</span></div>
       <div class="sec card" style="padding:14px"><div class="row between"><div><div class="small muted">Time spent</div><div class="big" data-live="${t.id}">${fmtSecs(liveSecs(t.id))}</div><div class="small muted">Estimated ${t.est} min</div></div>
         <div class="row"><button class="btn ${running ? "" : "primary"}" data-action="timer" data-id="${t.id}">${running ? "❚❚ Pause" : "▶ Start"}</button></div></div></div>
-      ${t.url ? `<div class="sec"><a class="btn primary" style="width:100%;justify-content:center" href="${esc(t.url)}" target="_blank" rel="noopener">Open ${t.type === "Practice" ? "problem" : "lesson"} on takeUforward ↗</a></div>` : ""}
+      <div class="sec"><button class="btn primary" style="width:100%;justify-content:center" data-action="learn" data-id="${t.id}">Open topic page</button></div>
       <div class="row sec"><button class="btn ${p.done ? "" : "primary"}" data-action="done" data-id="${t.id}">${p.done ? "↺ Mark incomplete" : "✓ Mark complete"}</button><button class="btn" data-action="star" data-id="${t.id}">${p.star ? "★ In revision list" : "☆ Add to revision"}</button></div>
       ${mod ? `<div class="sec"><h5>Recommended resources</h5><div class="links">${mod.resources.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div></div>` : ""}
       <div class="sec"><h5>Find learning material</h5><div class="links">
@@ -730,19 +776,20 @@
   function route() {
     const h = location.hash.replace(/^#/, "") || "/";
     const [path, qs] = h.split("?");
+    if (path.startsWith("/topic/")) return { name: "topic", id: decodeURIComponent(path.slice(7)), params: new URLSearchParams(qs || "") };
     return { name: { "/": "dashboard", "/plan": "plan", "/revision": "revision", "/insights": "insights", "/setup": "setup" }[path] || "dashboard", params: new URLSearchParams(qs || "") };
   }
   function render() {
     document.documentElement.setAttribute("data-theme", state.theme);
     const r = route();
-    document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === r.name));
-    $("#topbarTitle").textContent = { dashboard: "Dashboard", plan: "My Plan", revision: "Revision List", insights: "Insights", setup: "Plan Setup" }[r.name];
+    document.querySelectorAll(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.route === (r.name === "topic" ? "plan" : r.name)));
+    $("#topbarTitle").textContent = { dashboard: "Dashboard", plan: "My Plan", revision: "Revision List", insights: "Insights", setup: "Plan Setup", topic: "Topic" }[r.name];
     $("#streak").textContent = `🔥 ${streak()}`;
     const focused = document.activeElement && document.activeElement.id;
-    const caret = focused === "planSearch" ? document.activeElement.selectionStart : null;
+    const caret = focused === "planSearch" || focused === "topicNotes" ? [document.activeElement.selectionStart, document.activeElement.selectionEnd, document.activeElement.scrollTop] : null;
     const v = $("#view");
-    v.innerHTML = r.name === "plan" ? viewPlan(r.params) : r.name === "revision" ? viewRevision() : r.name === "insights" ? viewInsights() : r.name === "setup" ? viewSetup() : viewDashboard();
-    if (focused === "planSearch") { const s = $("#planSearch"); if (s) { s.focus(); s.setSelectionRange(caret, caret); } }
+    v.innerHTML = r.name === "plan" ? viewPlan(r.params) : r.name === "revision" ? viewRevision() : r.name === "insights" ? viewInsights() : r.name === "setup" ? viewSetup() : r.name === "topic" ? viewTopic(r.id) : viewDashboard();
+    if (caret) { const s = $("#" + focused); if (s) { s.focus(); s.setSelectionRange(caret[0], caret[1]); s.scrollTop = caret[2]; } }
     renderNowBar();
     renderSyncBadge();
     if (drawerId) renderDrawer();
@@ -752,7 +799,7 @@
     if (!state.timer) { el.classList.add("hidden"); return; }
     const t = ALL_TASKS.get(state.timer.id);
     if (!t) { state.timer = null; el.classList.add("hidden"); return; }
-    el.innerHTML = `<span class="small muted">Studying</span><span class="nm" data-action="open" data-id="${t.id}" style="cursor:pointer">${esc(t.name)}</span><span class="tm" data-clock>${clock(liveSecs(t.id))}</span>
+    el.innerHTML = `<span class="small muted">Studying</span><span class="nm" data-action="learn" data-id="${t.id}" style="cursor:pointer">${esc(t.name)}</span><span class="tm" data-clock>${clock(liveSecs(t.id))}</span>
       <button class="btn sm" data-action="timer" data-id="${t.id}">❚❚ Pause</button><button class="btn primary sm" data-action="done" data-id="${t.id}">✓ Done</button>`;
     el.classList.remove("hidden");
   }
@@ -817,6 +864,7 @@
     const t = e.target;
     if (t.id === "planSearch") { planSearch = t.value.trim().toLowerCase(); render(); return; }
     if (t.id === "notes" && drawerId) { touch(drawerId).notes = t.value; save(); return; }
+    if (t.id === "topicNotes" && t.dataset.id) { touch(t.dataset.id).notes = t.value; save(); return; }
     if (t.dataset && t.dataset.field && draft) {
       const k = t.dataset.field;
       if (t.dataset.hours) draft[k] = Math.max(30, Math.round(Number(t.value || 0) * 60));

@@ -209,3 +209,18 @@ h1.page { font-size: 22px; margin: 0; }
   .task .time { display: none; }
   .ring-wrap { flex-direction: column; align-items: flex-start; }
 }
+
+/* Topic page */
+.crumbs a:hover { color: var(--text); text-decoration: underline; }
+.topic-title { font-size: 24px; margin: 0 0 10px; }
+.topic-main .sec { margin-top: 20px; }
+.topic-main h5 { margin: 0 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.guide { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.topic-notes { min-height: 260px; }
+.day-list { display: flex; flex-direction: column; gap: 2px; }
+.dl-item { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.dl-item:hover { background: var(--panel-2); }
+.dl-item.cur { background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 600; }
+.dl-item.done .dl-name { color: var(--muted); text-decoration: line-through; }
+.dl-check { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; font-size: 11px; flex: none; }
+.dl-item.done .dl-check { background: var(--good); border-color: var(--good); color: #fff; }
