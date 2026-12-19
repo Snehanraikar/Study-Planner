@@ -6,7 +6,7 @@ A study planner modelled on the Planly "Placement Mastery" plan: 18 sprints, 119
 Open `index.html` in Chrome. Nothing needs installing.
 
 ## Topic links
-Clicking a topic name (↗) opens that lesson or problem on takeUforward in a new tab and starts the study timer. Planly works the same way. The links use Planly's own URL format, including your plan's task IDs. All 1010 were checked against the live plan data. Which pages you can open depends on your takeUforward login and plan, just as on the website. Click ⓘ to see a topic's details, notes and resources.
+Clicking a topic name (↗) opens that lesson or problem on takeUforward in a new tab and starts the study timer. The links go to the plain lesson and problem pages, not to the Planly plan view. Which pages you can open depends on your takeUforward login and plan, just as on the website. Click ⓘ to see a topic's details, notes and resources.
 
 ## Cloud sync (optional)
 Progress can sync across devices through a private GitHub Gist on your own account.

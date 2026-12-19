@@ -50,8 +50,7 @@
         const i = idx++;
         const ex = TUF_EX.get(i) || {};
         const slug = ex.slug || slugify(name);
-        const url = `https://takeuforward.org/${type === "Practice" ? "practice" : "learning"}/${ex.route || route}/${encodeURI(slug)}` +
-          `?source=planly&plan=${window.TUF_PLAN_SLUG}&task=${window.TUF_TASK_BASE + i}&subject=${progSubject}`;
+        const url = `https://takeuforward.org/${type === "Practice" ? "practice" : "learning"}/${ex.route || route}/${encodeURI(slug)}`;
         const t = { id: "c" + i, name, subject, source, type, est, track: "core", url };
         tasks.push(t); day.push(t);
       }
