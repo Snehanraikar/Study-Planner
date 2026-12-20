@@ -5,8 +5,23 @@ A study planner modelled on the Planly "Placement Mastery" plan: 18 sprints, 119
 ## Run
 Open `index.html` in Chrome. Nothing needs installing.
 
-## Topic pages
-Clicking a topic opens its own page inside the planner (`#/topic/<id>`) and starts the study timer. The page shows the topic's sprint and day, a step-by-step study guide (theory or practice), your notes (saved automatically), the timer, complete and revision buttons, the rest of that day's topics, Previous/Next buttons and resource links (YouTube, web, LeetCode).
+## Topic pages and lessons
+Clicking a topic opens its page inside the planner (`#/topic/<id>`) and starts the study timer. Like a Planly lesson, the page shows the full lesson for that topic:
+
+- **Theory topics:** the concept explained step by step, worked examples, diagrams and comparison tables, code where relevant, key takeaways and interview questions.
+- **DSA problems:** the problem statement with examples and constraints, then brute-force → better → optimal approaches, each with intuition, algorithm steps, code in **C++ / Java / Python** (tabs; your choice is remembered), complexity, a dry run and edge cases.
+- **SQL problems:** the tables, the expected output, the query and how it works.
+
+Beside the lesson: an "On this page" outline, the timer, the rest of that day's topics, and resource links. Under it: your notes (saved automatically), Previous/Next and Mark complete.
+
+Lessons are original Markdown files in `content/lessons/<id>.md` (format in [`content/LESSON_FORMAT.md`](content/LESSON_FORMAT.md)). After adding or editing one, rebuild the bundles:
+
+```
+node tools/build-lessons.js          # writes js/lessons/*.js and js/lessons-index.js
+node tools/build-lessons.js --check  # lists missing lessons and formatting problems
+```
+
+The app loads each lesson bundle (50 topics) only when you open one of its topics, so it still opens straight from `index.html` without a server.
 
 ## Cloud sync (optional)
 Progress can sync across devices through a private GitHub Gist on your own account.
@@ -21,6 +36,7 @@ For a fixed address on every device, host the app with GitHub Pages: in the repo
 ## Features
 - **Dashboard:** overall progress ring, sprint day tracker, today's tasks, today's progress, estimated completion date and a "Continue where you left off" button.
 - **My Plan:** Current, Upcoming, Completed, All Sprints and Backlog tabs, with subject filters and search. Each sprint has a review.
+- **Lessons:** every topic has a full lesson on its topic page.
 - **Per-topic timer and notes:** the drawer also has resource links.
 - **Missed days:** backlog view plus "Shift plan to today". "Take a break" pushes the plan forward.
 - **Revision list:** topics you starred.
@@ -29,6 +45,9 @@ For a fixed address on every device, host the app with GitHub Pages: in the repo
 - **Backups:** export and import as JSON. Progress is saved in localStorage.
 
 ## Files
+- `content/lessons/*.md`: one lesson per topic (`c0`… core plan in order, `a0`… AI track).
+- `tools/build-lessons.js`: bundles the lessons into `js/lessons/`.
+- `js/lesson.js`: loads lesson bundles and renders their Markdown (code tabs, tables, callouts).
 - `js/data-core.js`: the Placement Mastery plan with its original day and sprint layout.
 - `js/data-ai.js`: the AI modules (Foundations, Math, Python, Classical ML, Deep Learning, Transformers & LLMs, Building with LLMs, Advanced AI Engineering, AI System Design & Interview Prep).
 - `js/app.js`: the app logic.

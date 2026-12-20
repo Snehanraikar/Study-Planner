@@ -224,3 +224,49 @@ h1.page { font-size: 22px; margin: 0; }
 .dl-item.done .dl-name { color: var(--muted); text-decoration: line-through; }
 .dl-check { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--faint); display: grid; place-items: center; font-size: 11px; flex: none; }
 .dl-item.done .dl-check { background: var(--good); border-color: var(--good); color: #fff; }
+
+/* Lesson content */
+.lesson-wrap { border-top: 1px solid var(--line); padding-top: 4px; }
+.lesson > :first-child { margin-top: 16px; }
+.topic-side { position: sticky; top: 74px; max-height: calc(100vh - 90px); overflow-y: auto; scrollbar-width: thin; }
+@media (max-width: 980px) { .topic-side { position: static; max-height: none; } }
+.lesson { font-size: 15px; line-height: 1.7; color: var(--text); max-width: 860px; }
+.lesson h2 { font-size: 20px; margin: 30px 0 10px; padding-top: 4px; scroll-margin-top: 80px; }
+.lesson h3 { font-size: 16px; margin: 22px 0 8px; }
+.lesson h4 { font-size: 15px; margin: 18px 0 6px; }
+.lesson p { margin: 10px 0; }
+.lesson ul, .lesson ol { margin: 10px 0; padding-left: 24px; }
+.lesson li { margin: 4px 0; }
+.lesson li > ul, .lesson li > ol { margin: 4px 0; }
+.lesson a { color: var(--accent); }
+.lesson a:hover { text-decoration: underline; }
+.lesson b { font-weight: 650; }
+.lesson hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+.lesson :not(pre) > code { font: 13px/1.4 "JetBrains Mono", "Cascadia Code", Consolas, monospace; font-variant-ligatures: none; background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; }
+.lesson .callout { border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 0 10px 10px 0; padding: 4px 16px; margin: 14px 0; }
+.lesson .callout p { margin: 8px 0; }
+.lesson .table-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; }
+.lesson table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.lesson th, .lesson td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.lesson th { background: var(--panel-2); font-weight: 600; }
+.lesson tr:last-child td { border-bottom: 0; }
+.code-block { margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #0e0e12; }
+:root[data-theme="light"] .code-block { background: #fafafc; }
+.code-head { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--line); background: var(--panel-2); }
+.code-tab, .code-copy { background: none; border: 0; border-radius: 6px; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+.code-tab:hover, .code-copy:hover { color: var(--text); background: var(--panel); }
+.code-tab.on { color: var(--text); background: var(--panel); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.code-lang { font-size: 12px; color: var(--muted); padding: 4px 8px; }
+.code-copy { margin-left: auto; }
+.lesson pre.code { margin: 0; padding: 14px 16px; overflow-x: auto; font: 13px/1.6 "JetBrains Mono", "Cascadia Code", Consolas, monospace; tab-size: 4; font-variant-ligatures: none; }
+.lesson pre.code code { font: inherit; }
+.tk-k { color: #c084fc; } .tk-s { color: #86efac; } .tk-n { color: #fbbf24; } .tk-c { color: #6b7280; font-style: italic; }
+:root[data-theme="light"] .tk-k { color: #7c3aed; } :root[data-theme="light"] .tk-s { color: #15803d; } :root[data-theme="light"] .tk-n { color: #b45309; }
+.toc { display: flex; flex-direction: column; gap: 1px; }
+.toc a { padding: 6px 8px; border-radius: 7px; font-size: 13px; color: var(--muted); }
+.toc a:hover { background: var(--panel-2); color: var(--text); }
+.lesson-loading { display: flex; flex-direction: column; gap: 10px; }
+.lesson-loading .sk { height: 14px; border-radius: 6px; background: linear-gradient(90deg, var(--panel-2), var(--line), var(--panel-2)); background-size: 200% 100%; animation: sk 1.2s infinite linear; }
+.lesson-loading .sk.short { width: 60%; }
+@keyframes sk { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.notes-sec { border-top: 1px solid var(--line); padding-top: 18px; }

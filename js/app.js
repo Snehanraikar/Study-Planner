@@ -682,6 +682,7 @@
     Theory: ["Read or watch the material for this topic.", "Write the key definitions and ideas in your own words.", "Work through one example by hand.", "Note common interview questions and pitfalls.", "Summarise the topic in 3–5 lines in your notes."],
     Practice: ["Read the problem and restate it in your own words.", "Work out a brute-force approach and its complexity.", "Find the optimal approach (pattern, data structure).", "Code it, then dry-run it on a small example.", "Test edge cases: empty, single element, duplicates, limits.", "Write the time and space complexity in your notes."]
   };
+  const lessonFailed = new Set(); // lessons whose chunk failed to load: show the study guide instead of retrying forever
   function viewTopic(id) {
     const t = ALL_TASKS.get(id);
     if (!t) return `<div class="card"><p class="muted">Topic not found.</p><a class="btn" href="#/plan">← Back to My Plan</a></div>`;
@@ -693,23 +694,34 @@
     const q = encodeURIComponent(`${t.name} ${t.track === "ai" ? "machine learning" : SUBJECTS[t.subject]}`);
     const mod = t.module ? window.AI_MODULES.find((m) => m.id === t.module) : null;
     const dayList = di >= 0 ? SCHED.days[di] : [];
+    const LV = window.LessonView;
+    const hasLesson = !!(LV && LV.has(t.id)) && !lessonFailed.has(t.id);
+    const L = hasLesson ? LV.rendered(t.id) : null;
+    if (hasLesson && !L) LV.load(t.id, () => {
+      if (!LV.isLoaded(t.id)) { lessonFailed.add(t.id); toast("Could not load this lesson."); }
+      const r = route(); if (r.name === "topic" && r.id === t.id) render();
+    });
+    const lessonHtml = L ? `<div class="sec lesson-wrap">${L.html}</div>`
+      : hasLesson ? `<div class="sec lesson-loading"><div class="sk"></div><div class="sk"></div><div class="sk short"></div></div>`
+      : `<div class="sec"><h5>${t.type === "Practice" ? "How to solve it" : "How to study it"}</h5><ol class="guide">${STUDY_GUIDE[t.type].map((g) => `<li>${g}</li>`).join("")}</ol></div>`;
     return `<div class="crumbs small muted"><a href="#/plan">My Plan</a>${sp ? ` › Sprint ${sp.no}` : ""}${di >= 0 ? ` › Day ${di + 1} · ${fmtDayLong(dateOf(di))}` : ""}</div>
     <div class="grid g-main mt">
       <div class="card topic-main">
         <h1 class="topic-title">${esc(t.name)}</h1>
-        <div class="row wrap">${chip(t)}<span class="chip type">${t.type}</span>${t.level ? `<span class="lvl">${t.level}</span>` : ""}<span class="small muted">${esc(t.source)} · Est. ${t.est} min</span>${p.done ? `<span class="pill good">✓ Completed</span>` : ""}</div>
+        <div class="row wrap">${chip(t)}<span class="chip type">${t.type}</span>${t.level ? `<span class="lvl">${t.level}</span>` : ""}<span class="small muted">${esc(t.source)} · Est. ${t.est} min${L ? ` · ${L.minutes} min read` : ""}</span>${p.done ? `<span class="pill good">✓ Completed</span>` : ""}</div>
         ${mod ? `<div class="sec"><h5>Module</h5><p class="muted" style="margin:0">${esc(mod.title)}${mod.level ? ` · ${esc(mod.level)}` : ""}</p></div>` : ""}
-        <div class="sec"><h5>${t.type === "Practice" ? "How to solve it" : "How to study it"}</h5><ol class="guide">${STUDY_GUIDE[t.type].map((g) => `<li>${g}</li>`).join("")}</ol></div>
-        <div class="sec"><h5>Your notes</h5><textarea id="topicNotes" data-id="${t.id}" class="topic-notes" placeholder="${t.type === "Practice" ? "Approach, code, complexity, edge cases…" : "Key ideas, definitions, examples…"}">${esc(p.notes || "")}</textarea><div class="small faint">Saved automatically.</div></div>
+        ${lessonHtml}
+        <div class="sec notes-sec"><h5>Your notes</h5><textarea id="topicNotes" data-id="${t.id}" class="topic-notes" placeholder="${t.type === "Practice" ? "Approach, code, complexity, edge cases…" : "Key ideas, definitions, examples…"}">${esc(p.notes || "")}</textarea><div class="small faint">Saved automatically.</div></div>
         <div class="row between sec">
           ${prev ? `<button class="btn" data-action="learn" data-id="${prev.id}" title="${esc(prev.name)}">← Previous</button>` : "<span></span>"}
           <button class="btn ${p.done ? "" : "primary"}" data-action="done" data-id="${t.id}">${p.done ? "↺ Mark incomplete" : "✓ Mark complete"}</button>
           ${next ? `<button class="btn" data-action="learn" data-id="${next.id}" title="${esc(next.name)}">Next →</button>` : "<span></span>"}
         </div>
       </div>
-      <div class="grid">
+      <div class="grid topic-side">
         <div class="card"><div class="small muted">Time spent</div><div class="big" data-live="${t.id}">${fmtSecs(liveSecs(t.id))}</div><div class="small muted">Estimated ${t.est} min</div>
           <div class="row mt wrap">${p.done ? "" : `<button class="btn ${running ? "" : "primary"}" data-action="timer" data-id="${t.id}">${running ? "❚❚ Pause" : "▶ Start"}</button>`}<button class="btn" data-action="star" data-id="${t.id}">${p.star ? "★ In revision" : "☆ Add to revision"}</button></div></div>
+        ${L && L.toc.length > 1 ? `<div class="card toc-card"><h3>On this page</h3><div class="toc">${L.toc.map((x) => `<a href="#" data-scroll="${x.id}">${esc(x.text)}</a>`).join("")}<a href="#" data-scroll="topicNotes" class="faint">Your notes</a></div></div>` : ""}
         ${dayList.length ? `<div class="card"><h3>Day ${di + 1} topics <span class="small">${dayList.filter((x) => peek(x.id).done).length}/${dayList.length}</span></h3><div class="day-list">${dayList.map((x) => `<div class="dl-item ${x.id === t.id ? "cur" : ""} ${peek(x.id).done ? "done" : ""}" data-action="learn" data-id="${x.id}"><span class="dl-check">${peek(x.id).done ? "✓" : ""}</span><span class="dl-name">${esc(x.name)}</span></div>`).join("")}</div></div>` : ""}
         <div class="card"><h3>Resources</h3><div class="links">
           ${mod ? mod.resources.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("") : ""}
@@ -738,7 +750,7 @@
       <div class="row wrap">${chip(t)}<span class="chip type">${t.type}</span>${t.level ? `<span class="lvl">${t.level}</span>` : ""}<span class="small muted">${esc(t.source)}</span></div>
       <div class="sec card" style="padding:14px"><div class="row between"><div><div class="small muted">Time spent</div><div class="big" data-live="${t.id}">${fmtSecs(liveSecs(t.id))}</div><div class="small muted">Estimated ${t.est} min</div></div>
         <div class="row"><button class="btn ${running ? "" : "primary"}" data-action="timer" data-id="${t.id}">${running ? "❚❚ Pause" : "▶ Start"}</button></div></div></div>
-      <div class="sec"><button class="btn primary" style="width:100%;justify-content:center" data-action="learn" data-id="${t.id}">Open topic page</button></div>
+      <div class="sec"><button class="btn primary" style="width:100%;justify-content:center" data-action="learn" data-id="${t.id}">Open lesson</button></div>
       <div class="row sec"><button class="btn ${p.done ? "" : "primary"}" data-action="done" data-id="${t.id}">${p.done ? "↺ Mark incomplete" : "✓ Mark complete"}</button><button class="btn" data-action="star" data-id="${t.id}">${p.star ? "★ In revision list" : "☆ Add to revision"}</button></div>
       ${mod ? `<div class="sec"><h5>Recommended resources</h5><div class="links">${mod.resources.map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)} ↗</a>`).join("")}</div></div>` : ""}
       <div class="sec"><h5>Find learning material</h5><div class="links">
